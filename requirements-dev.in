@@ -1,0 +1,5 @@
+# Development tools, locked into requirements-dev.lock by scripts/lock_requirements.py.
+-r requirements.in
+ruff
+pytest
+httpx

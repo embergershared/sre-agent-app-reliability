@@ -1,0 +1,7 @@
+"""Puts src/ on the import path, so the tests import the code as it runs."""
+
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
