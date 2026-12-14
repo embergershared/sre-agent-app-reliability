@@ -5,7 +5,7 @@
 #   - no AI attribution (Co-Authored-By an AI tool, "Generated with ...") in commits or body
 #   - commit message style (warnings only)
 # Dependabot PRs are exempt.
-name: PR rules
+name: "sre-agent-app-reliability: PR rules (branch, issue, commits)"
 
 on:
   pull_request:
