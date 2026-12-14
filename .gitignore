@@ -60,3 +60,7 @@ logs/
 *.log
 Thumbs.db
 .DS_Store
+
+# ---- Orders API: written by the deploy workflow into the package, never committed ----
+src/orders_api/build_info.json
+dist/
