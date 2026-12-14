@@ -14,7 +14,7 @@ Two rules, from the repository rules:
 | Ecosystem | Locked in | Age gate | Integrity |
 |---|---|---|---|
 | NuGet | `packages.lock.json` per project (`RestorePackagesWithLockFile`), versions in `Directory.Packages.props` | CI: `scripts/check_package_age.py` (nuget.org publish dates) | Lock file content hashes; CI restores in locked mode |
-| Python | `requirements*.lock` from `scripts/lock_requirements.py` | At lock time (too-new releases excluded) and in CI | sha256 hashes, checked against PyPI; `pip install --require-hashes` |
+| Python | `requirements*.lock` from `scripts/lock_requirements.py` | At lock time (too-new releases excluded) and in CI | sha256 hashes, checked against PyPI; `pip install --require-hashes`; CI installs from the approved feed (`PIP_INDEX_URL` in `ci.yml`), with no fallback |
 | GitHub Actions | commit SHA in each `uses:` | Dependabot `cooldown: default-days: 7` | the SHA |
 | Docker base images | digest (`image@sha256:...`) in the Dockerfile or a repository variable | by hand (and Dependabot docker, once enabled) | the digest |
 
@@ -61,7 +61,7 @@ not be reachable: switch the source, don't add a second one.
 | Ecosystem | Where | Change |
 |---|---|---|
 | NuGet | `nuget.config` | Replace the `packagefeedproxy` line with `<add key="nuget.org" value="https://api.nuget.org/v3/index.json" />`, or your organization's feed. Keep `<clear />`: one source only. |
-| Python | your pip configuration | `pip config unset global.index-url` (or set your organization's index) before `scripts/lock_requirements.py`. The script prints the index it uses. |
+| Python | your pip configuration | `pip config unset global.index-url` (or set your organization's index) before `scripts/lock_requirements.py`. The script prints the index it uses. CI: change `PIP_INDEX_URL` in `ci.yml`'s Python job. |
 
 The age gate and the hashes don't depend on the feed: the lock files keep the same versions and
 hashes whichever source served them (`lock_requirements.py` checks every pin against pypi.org).

@@ -1,0 +1,5 @@
+# Runtime dependencies, locked into requirements.lock by scripts/lock_requirements.py.
+fastapi
+uvicorn
+uvicorn-worker
+gunicorn

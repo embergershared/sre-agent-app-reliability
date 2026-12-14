@@ -184,6 +184,9 @@ jobs:
     timeout-minutes: 20
     env:
       LOCK: ${{ needs.detect.outputs.python-lock }}
+      # Packages come from the approved feed only, never from PyPI (docs/supply-chain.md). If the
+      # runner can't reach it, the install fails: there is no fallback.
+      PIP_INDEX_URL: https://packagefeedproxy.microsoft.io/pypi/simple/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
