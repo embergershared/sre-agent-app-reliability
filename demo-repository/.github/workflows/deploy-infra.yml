@@ -48,10 +48,15 @@ jobs:
       - name: What-if (counts and resource types)
         env:
           RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
+          # Optional region for the resources (default: the resource group's), for a subscription
+          # with no App Service quota in the group's region.
+          AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
         run: |
+          parameters=()
+          if [ -n "$AZURE_LOCATION" ]; then parameters=(--parameters location="$AZURE_LOCATION"); fi
           az deployment group what-if \
             --resource-group "$RESOURCE_GROUP" \
-            --template-file infra/main.bicep \
+            --template-file infra/main.bicep "${parameters[@]}" \
             --no-pretty-print --only-show-errors > "$RUNNER_TEMP/what-if.json"
           jq -r '.changes[] | "\(.changeType)\t\(.resourceId | split("/providers/")[-1] | split("/") | [.[0], .[1]] | join("/"))"' \
             "$RUNNER_TEMP/what-if.json" | sort
@@ -93,12 +98,17 @@ jobs:
       - name: Deploy infra/main.bicep
         env:
           RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
+          # Optional region for the resources (default: the resource group's), for a subscription
+          # with no App Service quota in the group's region.
+          AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
           DEPLOYMENT_NAME: infra-${{ github.run_number }}
         run: |
+          parameters=()
+          if [ -n "$AZURE_LOCATION" ]; then parameters=(--parameters location="$AZURE_LOCATION"); fi
           state=$(az deployment group create \
             --resource-group "$RESOURCE_GROUP" \
             --name "$DEPLOYMENT_NAME" \
-            --template-file infra/main.bicep \
+            --template-file infra/main.bicep "${parameters[@]}" \
             --only-show-errors \
             --query properties.provisioningState --output tsv)
           echo "Provisioning state: $state"
