@@ -14,7 +14,10 @@
       - from demo-repository/ (to the root): README.md, .github/copilot-instructions.md,
         .github/workflows/
 
-    Needs git and gh (signed in, allowed to create repositories in the owner). Run
+    Where the owner allows Actions only in selected repositories, it adds the new one to that list.
+
+    Needs git and gh (signed in, allowed to create repositories in the owner; organization admin
+    when Actions has to be allowed for the new repository). Run
     Initialize-Demo.ps1 next, for the Azure side and the repository's environment secrets.
 
 .EXAMPLE
@@ -109,6 +112,19 @@ try {
 }
 finally {
     Pop-Location
+}
+
+# An organization that allows Actions only in selected repositories leaves a new one with Actions off: its
+# workflows then stay queued with no jobs. Add the repository to the organization's list (needs org admin).
+$actions = Invoke-Native gh @('api', "repos/$repository/actions/permissions") | ConvertFrom-Json
+if (-not $actions.enabled) {
+    $policy = Invoke-Native gh @('api', "orgs/$Owner/actions/permissions") | ConvertFrom-Json
+    if ($policy.enabled_repositories -ne 'selected') {
+        throw "Actions is off in $repository and $Owner allows '$($policy.enabled_repositories)' repositories: turn it on in the organization's Actions settings"
+    }
+    $repositoryId = Invoke-Native gh @('api', "repos/$repository", '--jq', '.id')
+    Write-Host "Allowing Actions in $repository ($Owner allows selected repositories only)"
+    Invoke-Native gh @('api', '--method', 'PUT', "orgs/$Owner/actions/permissions/repositories/$repositoryId") | Out-Null
 }
 
 Write-Host "Created https://github.com/$repository (clone in $Path)."
