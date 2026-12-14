@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## Unreleased
 
 ### Added
+- Orders API (`src/orders_api`): a small FastAPI app with products, price quotes and orders, its tests, locked dependencies, the demo plan and the kit/demo repository decision (#6).
 - Repository created from [embergershared/repo-template](https://github.com/embergershared/repo-template).
 
 ### Changed
