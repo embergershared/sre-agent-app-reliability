@@ -58,7 +58,9 @@ Open `http://127.0.0.1:8000/docs` for the interactive API page.
 
 ### Settings
 
-Read in one place, `src/orders_api/config.py`, from environment variables (all optional):
+Read in one place, `src/orders_api/config.py`, from environment variables (all optional). On App
+Service the build's version comes from `orders_api/build_info.json`, written into the package by the
+deploy workflow; the `APP_*` variables override it.
 
 | Variable | Default | Meaning |
 |---|---|---|

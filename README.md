@@ -38,6 +38,7 @@ Then open `http://127.0.0.1:8000/docs`. Details in [docs/getting-started.md](doc
 |---|---|
 | [docs/getting-started.md](docs/getting-started.md) | **Start here:** build, run and test the project locally |
 | [docs/plan.md](docs/plan.md) | The demo plan: scenario, Azure resources, workflows, scripts, build phases |
+| [docs/deploy.md](docs/deploy.md) | Create the demo repository, bootstrap Azure, deploy the infrastructure and the app |
 | [docs/SUPPORT.md](docs/SUPPORT.md) | Questions, bugs, and what support to expect |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | Changes |
 

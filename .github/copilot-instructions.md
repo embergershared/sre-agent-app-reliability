@@ -216,7 +216,14 @@ The plan is [docs/plan.md](../docs/plan.md); work is tracked in umbrella issue #
 - **Run locally (PowerShell):** `.venv\Scripts\python -m uvicorn orders_api.main:app --app-dir src --port 8000`;
   gunicorn does not run on Windows.
 - **Checks:** `.venv\Scripts\python -m ruff check .`, `... -m ruff format --check .`, `... -m pytest -q`.
-- **Build settings:** `APP_COMMIT_SHA`, `APP_PR_NUMBER`, `APP_PR_TITLE`, set on App Service by the deploy
-  workflow; `/version` shows them, the commit as its short hash.
+- **Build version:** the deploy workflow writes `orders_api/build_info.json` (commit, PR number and title)
+  into the package; `APP_COMMIT_SHA`, `APP_PR_NUMBER`, `APP_PR_TITLE` override it. `/version` shows it, the
+  commit as its short hash.
+- **Deploy** ([docs/deploy.md](../docs/deploy.md)): `infra/main.bicep` (App Service P0v3 + `staging` slot, Log
+  Analytics, Application Insights); `scripts/New-DemoRepo.ps1` (the private copy), `scripts/Initialize-Demo.ps1`
+  (resource group, OIDC identity, GitHub `production` environment and secrets). The demo repository's
+  workflows live in `demo-repository/.github/workflows/` (not run in the kit, linted by its CI); App Service
+  starts `src/startup.sh`. Anything under `src/`, `tests/`, `infra/` or `demo-repository/` is copied to the
+  demo repository: never mention a demo, the kit or a fault there (the script refuses such a copy).
 - **Logs:** JSON lines on stderr (`logging_setup.py`), fields passed with `extra`.
 - **Gotcha:** each gunicorn worker has its own in-memory store; stock and orders are not shared.
