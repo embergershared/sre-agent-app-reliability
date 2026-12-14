@@ -4,6 +4,10 @@ applyTo: ".github/workflows/**"
 
 # GitHub Actions workflows
 
+- **Workflow names** start with the project's name, then what the workflow does:
+  `name: "<project>: 1.CI (lint and test)"`, `"<project>: PR rules (branch, issue, commits)"`. A number
+  orders the main pipeline (`1.CI`, `2.<next stage>`); other workflows have none. Job names stay short
+  (`CI result`, `PR rules`): the ruleset requires them by name.
 - **Pin actions by commit SHA** with the version in a comment
   (`actions/checkout@<sha> # v7.0.1`), and only releases at least 7 days old. Dependabot
   (`.github/dependabot.yml`, 7-day cooldown) proposes the bumps.

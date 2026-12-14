@@ -3,7 +3,7 @@
 #   .NET   -> a *.slnx / *.sln / *.csproj is tracked
 #   Python -> requirements-dev.lock or requirements.lock is tracked
 # "CI result" always reports and fails when any job failed: make it the one required check.
-name: CI
+name: "sre-agent-app-reliability: 1.CI (lint and test)"
 
 on:
   push:
