@@ -1,0 +1,106 @@
+# By hand: what-if of infra/main.bicep on the resource group, then (when asked) the deployment.
+# Azure sign-in through OIDC with the production environment's secrets; nothing stored.
+name: "orders-api: 2.Deploy infrastructure"
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy after the what-if (unticked = what-if only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-infra
+  cancel-in-progress: false
+
+jobs:
+  what-if:
+    name: What-if
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/mask-values
+        with:
+          values: |
+            ${{ secrets.AZURE_TENANT_ID }}
+            ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+            ${{ secrets.AZURE_CLIENT_ID }}
+            ${{ secrets.AZURE_RESOURCE_GROUP }}
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # The summary and the log show change types and resource types only: resource names and
+      # ids are identifiers.
+      - name: What-if (counts and resource types)
+        env:
+          RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
+        run: |
+          az deployment group what-if \
+            --resource-group "$RESOURCE_GROUP" \
+            --template-file infra/main.bicep \
+            --no-pretty-print --only-show-errors > "$RUNNER_TEMP/what-if.json"
+          jq -r '.changes[] | "\(.changeType)\t\(.resourceId | split("/providers/")[-1] | split("/") | [.[0], .[1]] | join("/"))"' \
+            "$RUNNER_TEMP/what-if.json" | sort
+          {
+            echo "### What-if"
+            echo
+            echo "| Change | Resources |"
+            echo "|---|---|"
+            jq -r '[.changes[].changeType] | group_by(.) | .[] | "| \(.[0]) | \(length) |"' "$RUNNER_TEMP/what-if.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNNER_TEMP/what-if.json"
+
+  deploy:
+    name: Deploy
+    needs: what-if
+    if: inputs.deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/mask-values
+        with:
+          values: |
+            ${{ secrets.AZURE_TENANT_ID }}
+            ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+            ${{ secrets.AZURE_CLIENT_ID }}
+            ${{ secrets.AZURE_RESOURCE_GROUP }}
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy infra/main.bicep
+        env:
+          RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
+          DEPLOYMENT_NAME: infra-${{ github.run_number }}
+        run: |
+          state=$(az deployment group create \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$DEPLOYMENT_NAME" \
+            --template-file infra/main.bicep \
+            --only-show-errors \
+            --query properties.provisioningState --output tsv)
+          echo "Provisioning state: $state"
+          echo "### Deployment: $state" >> "$GITHUB_STEP_SUMMARY"
+          [ "$state" = "Succeeded" ]
