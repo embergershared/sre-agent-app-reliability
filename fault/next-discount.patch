@@ -1,0 +1,71 @@
+diff --git a/src/orders_api/app.py b/src/orders_api/app.py
+index ab5115c..4ae565d 100644
+--- a/src/orders_api/app.py
++++ b/src/orders_api/app.py
+@@ -30,6 +30,10 @@ class QuoteOut(BaseModel):
+     total: Decimal
+ 
+ 
++class PriceOut(QuoteOut):
++    next_discount_at: int
++
++
+ class OrderLineIn(BaseModel):
+     product_id: str
+     quantity: int = Field(ge=1)
+@@ -139,8 +143,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
+         product_id: str,
+         quantity: int = Query(default=1, ge=1),
+         currency: str = service.catalog.BASE_CURRENCY,
+-    ) -> QuoteOut:
+-        return _quote_out(service.quote_price(product_id, quantity, currency))
++    ) -> PriceOut:
++        quote = _quote_out(service.quote_price(product_id, quantity, currency))
++        return PriceOut(**quote.model_dump(), next_discount_at=service.next_discount_at(quantity))
+ 
+     @app.post("/orders", status_code=status.HTTP_201_CREATED)
+     def create_order(body: OrderIn) -> OrderOut:
+diff --git a/src/orders_api/service.py b/src/orders_api/service.py
+index 3cc6ea2..e786764 100644
+--- a/src/orders_api/service.py
++++ b/src/orders_api/service.py
+@@ -95,6 +95,11 @@ def discount_rate(quantity: int) -> Decimal:
+     return Decimal("0")
+ 
+ 
++def next_discount_at(quantity: int) -> int:
++    """The quantity from which the next volume discount applies."""
++    return min(minimum for minimum, _ in catalog.VOLUME_DISCOUNTS if minimum > quantity)
++
++
+ def quote_price(product_id: str, quantity: int, currency: str) -> Quote:
+     """The price of `quantity` units of a product in `currency`, volume discount included."""
+     if quantity < 1:
+diff --git a/tests/test_app.py b/tests/test_app.py
+index 0d07b00..d392d29 100644
+--- a/tests/test_app.py
++++ b/tests/test_app.py
+@@ -38,6 +38,7 @@ def test_products(client):
+ def test_price(client):
+     body = client.get("/prices/p-100", params={"quantity": 10, "currency": "EUR"}).json()
+     assert body["total"] == "777.86"
++    assert body["next_discount_at"] == 50
+     assert client.get("/prices/p-100", params={"currency": "XYZ"}).status_code == 400
+     assert client.get("/prices/p-100", params={"quantity": 0}).status_code == 422
+ 
+diff --git a/tests/test_service.py b/tests/test_service.py
+index 78678e4..9d175cf 100644
+--- a/tests/test_service.py
++++ b/tests/test_service.py
+@@ -18,6 +18,11 @@ def test_discount_rate_tiers(quantity, expected):
+     assert service.discount_rate(quantity) == expected
+ 
+ 
++@pytest.mark.parametrize(("quantity", "expected"), [(1, 10), (9, 10), (10, 50)])
++def test_next_discount_at(quantity, expected):
++    assert service.next_discount_at(quantity) == expected
++
++
+ def test_quote_in_base_currency():
+     quote = service.quote_price("p-101", 2, "USD")
+     assert quote.unit_price == Decimal("24.50")

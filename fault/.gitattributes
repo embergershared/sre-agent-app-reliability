@@ -1,0 +1,2 @@
+# git apply compares the patch with the LF files of the repository's index.
+*.patch text eol=lf
