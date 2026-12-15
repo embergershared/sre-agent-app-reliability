@@ -9,6 +9,10 @@ on:
         description: Deploy after the what-if (unticked = what-if only)
         type: boolean
         default: false
+      alert_suffix:
+        description: End of the alert rule's name; a new one replaces the rule with a fresh one
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -51,9 +55,11 @@ jobs:
           # Optional region for the resources (default: the resource group's), for a subscription
           # with no App Service quota in the group's region.
           AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+          ALERT_SUFFIX: ${{ inputs.alert_suffix }}
         run: |
-          parameters=()
-          if [ -n "$AZURE_LOCATION" ]; then parameters=(--parameters location="$AZURE_LOCATION"); fi
+          [[ "$ALERT_SUFFIX" =~ ^[A-Za-z0-9-]{1,20}$ ]] || { echo "::error::alert_suffix: 1 to 20 letters, digits or dashes"; exit 1; }
+          parameters=(--parameters alertRunSuffix="$ALERT_SUFFIX")
+          if [ -n "$AZURE_LOCATION" ]; then parameters+=(location="$AZURE_LOCATION"); fi
           az deployment group what-if \
             --resource-group "$RESOURCE_GROUP" \
             --template-file infra/main.bicep "${parameters[@]}" \
@@ -101,10 +107,12 @@ jobs:
           # Optional region for the resources (default: the resource group's), for a subscription
           # with no App Service quota in the group's region.
           AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+          ALERT_SUFFIX: ${{ inputs.alert_suffix }}
           DEPLOYMENT_NAME: infra-${{ github.run_number }}
         run: |
-          parameters=()
-          if [ -n "$AZURE_LOCATION" ]; then parameters=(--parameters location="$AZURE_LOCATION"); fi
+          [[ "$ALERT_SUFFIX" =~ ^[A-Za-z0-9-]{1,20}$ ]] || { echo "::error::alert_suffix: 1 to 20 letters, digits or dashes"; exit 1; }
+          parameters=(--parameters alertRunSuffix="$ALERT_SUFFIX")
+          if [ -n "$AZURE_LOCATION" ]; then parameters+=(location="$AZURE_LOCATION"); fi
           state=$(az deployment group create \
             --resource-group "$RESOURCE_GROUP" \
             --name "$DEPLOYMENT_NAME" \
@@ -114,3 +122,22 @@ jobs:
           echo "Provisioning state: $state"
           echo "### Deployment: $state" >> "$GITHUB_STEP_SUMMARY"
           [ "$state" = "Succeeded" ]
+      # A deployment never deletes: without this, the rule of an earlier suffix would fire too.
+      - name: Remove the alert rules of earlier suffixes
+        env:
+          RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
+          DEPLOYMENT_NAME: infra-${{ github.run_number }}
+          ALERT_SUFFIX: ${{ inputs.alert_suffix }}
+        run: |
+          current=$(az deployment group show --resource-group "$RESOURCE_GROUP" --name "$DEPLOYMENT_NAME" \
+            --query properties.outputs.alertRuleName.value --output tsv)
+          [ -n "$current" ]
+          prefix="${current%"$ALERT_SUFFIX"}"
+          az monitor metrics alert list --resource-group "$RESOURCE_GROUP" --query '[].name' --output tsv > "$RUNNER_TEMP/rules"
+          while IFS= read -r rule; do
+            if [[ "$rule" == "$prefix"* && "$rule" != "$current" ]]; then
+              echo "Removing $rule"
+              az monitor metrics alert delete --resource-group "$RESOURCE_GROUP" --name "$rule" < /dev/null
+            fi
+          done < "$RUNNER_TEMP/rules"
+          echo "Alert rule: $current" >> "$GITHUB_STEP_SUMMARY"
