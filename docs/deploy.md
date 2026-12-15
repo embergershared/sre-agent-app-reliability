@@ -9,6 +9,8 @@
 | 3. `2.Deploy infrastructure` | Presenter | GitHub Actions (demo repository) | What-if, then App Service plan (P0v3), web app + `staging` slot, Log Analytics, Application Insights, alert on HTTP 5xx |
 | 4. `3.Deploy app` | Push to `main`, or by hand | GitHub Actions (demo repository) | Package → `staging` → smoke test → swap into production |
 | 5. `scripts/Send-Traffic.ps1` | Presenter | PowerShell (workstation) | Nothing: steady requests, so the alert has data |
+| 6. `scripts/Start-Fault.ps1` | Presenter | PowerShell (workstation) | The pull request that brings the defect; merging it ships the defect to production |
+| 7. `scripts/Reset-Demo.ps1` | Presenter | PowerShell (workstation) | The pull request that takes the defect out; closes what the run left open |
 
 ## Findings
 
@@ -40,8 +42,20 @@
   `repo:<owner>@<owner-id>/<name>@<repo-id>:environment:production`, and a hand-built
   `repo:<owner>/<name>:…` fails login with `AADSTS700213`.
 
+- **The defect:** price quotes gain `next_discount_at`, the quantity from which the next volume discount
+  applies. There is none above the last tier, so a quote for 50 units or more raises `ValueError` in
+  `service.py`, `next_discount_at`, and answers 500. Orders still work. The change's own tests stop
+  at 10 units, so CI is green. 30% of `Send-Traffic.ps1`'s requests then fail (measured locally).
+
 ## Warnings
 
+- **After a rollback, `main` still has the defect.** Any push to `src/` ships it again until the fix or
+  the reset's pull request is merged.
+- **`Reset-Demo.ps1` puts `src/` and `tests/` back as they were just before the defect was merged.** Any
+  other change merged there since then goes too; workflows, infrastructure and locks are left alone.
+  It also lists for closing every issue and pull request opened since: read the list before answering yes.
+- **A used repository keeps its history:** closed issues, the fix and the reset stay readable by the agent.
+  Reset between rehearsals; create a fresh repository for each customer session.
 - **The newest `Deployment` event is not the build in production.** After the swap, `staging` restarts with
   the previous build and sends an event for it, 1 to 2 minutes after the new build's. To know what
   served the failing requests, read the version on the requests themselves (query in step 5).
@@ -132,3 +146,36 @@ AppEvents | where Name == "Deployment" | project TimeGenerated, AppVersion, Prop
 AppExceptions | project TimeGenerated, AppVersion, ExceptionType, OuterMessage, Details
 AppRequests | summarize First=min(TimeGenerated), Last=max(TimeGenerated), Requests=count(), Failed=countif(ResultCode startswith "5") by AppVersion
 ```
+
+### 6. Start the failure
+
+PowerShell (workstation), from the kit's root, signed in with `gh auth login`:
+
+```powershell
+./scripts/Start-Fault.ps1 -Repository embergershared/contoso-orders-api -LocalOnly
+./scripts/Start-Fault.ps1 -Repository embergershared/contoso-orders-api
+```
+
+The first command prepares the change in a local clone only; the second opens the pull request. Start
+`Send-Traffic.ps1`, wait for CI, then merge it in the browser: the deploy ships the defect. The script stops
+when `main` already has the defect or the pull request is already open.
+
+The patch and the text of both pull requests are in `fault/`, in the kit only. After a change to `src/` or
+`tests/`, check that the patch still works (CI does too):
+
+```powershell
+.venv\Scripts\python scripts/check_fault.py
+```
+
+### 7. Reset between rehearsals
+
+PowerShell (workstation), from the kit's root, also signed in with `az login`:
+
+```powershell
+./scripts/Reset-Demo.ps1 -Repository embergershared/contoso-orders-api -ResourceGroup <resource-group> -LocalOnly
+./scripts/Reset-Demo.ps1 -Repository embergershared/contoso-orders-api -ResourceGroup <resource-group>
+```
+
+It works whatever the run reached (never merged, merged, rolled back, fixed), shows what it will do and asks
+first. Merge the pull request it opens, wait for the deploy, then run the command it prints: it replaces
+the alert rule with one that has the next run suffix and no alert history.

@@ -228,5 +228,8 @@ The plan is [docs/plan.md](../docs/plan.md); work is tracked in umbrella issue #
   workflows live in `demo-repository/.github/workflows/` (not run in the kit, linted by its CI); App Service
   starts `src/startup.sh`. Anything under `src/`, `tests/`, `infra/` or `demo-repository/` is copied to the
   demo repository: never mention a demo, the kit or a fault there (the script refuses such a copy).
+- **Fault:** `fault/` (patch and text of both pull requests, kit only), `scripts/Start-Fault.ps1` and
+  `scripts/Reset-Demo.ps1`, with shared functions in `scripts/DemoRepo.psm1`. After a change to `src/` or
+  `tests/`, run `.venv\Scripts\python scripts/check_fault.py`; never fix the gap it uses in the kit's tests.
 - **Logs:** JSON lines on stderr (`logging_setup.py`), fields passed with `extra`.
 - **Gotcha:** each gunicorn worker has its own in-memory store; stock and orders are not shared.
