@@ -142,9 +142,10 @@ From the review (what changed in version 2):
   `/version`, products, prices, orders. In-memory catalog. Business logic in named functions of a small
   service module, so tracebacks point at a meaningful file and line.
 - Telemetry: `azure-monitor-opentelemetry`, initialized in each gunicorn worker; `service.version` =
-  commit short hash; a `Deployment` event at startup with commit, PR number and title, read from app
-  settings in one config module. To check in phase 3: the event arrives (once per worker is expected) and
-  the exception lands in `exceptions` with its traceback.
+  commit short hash; a `Deployment` event at startup with commit, PR number and title, read from
+  `build_info.json` in one config module. Checked in phase 3: the event arrives once per worker start, in both
+  slots (so the newest one can name the previous build: [deploy.md](deploy.md)), and the exception
+  lands in `exceptions` with its traceback.
 - `tests/`: pytest, with the gap described in finding 8. Ruff for lint, as part of the scaffold.
 - Dependencies from the approved package feed only, each version at least 7 days old.
 
@@ -154,7 +155,7 @@ From the review (what changed in version 2):
 |---|---|
 | App Service plan (Linux, P0v3), web app, `staging` slot | HTTPS only, basic auth off, system-assigned identity; the build's version travels inside the package (`build_info.json`) |
 | Log Analytics workspace + Application Insights | Workspace-based; diagnostic settings on the web app |
-| Metric alert rule, HTTP 5xx, Sev1 | 1-minute evaluation; name ends with the run suffix (required parameter) |
+| Metric alert rule, HTTP 5xx, Sev1 | Production site; more than 5 in 5 minutes, checked every minute; name ends with the run suffix (required parameter). The infrastructure workflow deletes the rules of earlier suffixes |
 
 Not in Bicep: the resource group, the pipeline identity, its federated credential and all role
 assignments (bootstrap script, run by an Owner), and the agent.

@@ -1,6 +1,5 @@
 """The web API: routes, request and response shapes, and error mapping."""
 
-import logging
 from decimal import Decimal
 
 from fastapi import FastAPI, Query, Request, status
@@ -10,8 +9,7 @@ from pydantic import BaseModel, Field
 from orders_api import service
 from orders_api.config import Settings, load_settings
 from orders_api.logging_setup import configure_logging
-
-logger = logging.getLogger(__name__)
+from orders_api.telemetry import configure_telemetry, record_deployment
 
 SERVICE_NAME = "orders-api"
 
@@ -78,6 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
     configure_logging(settings.log_level)
     app = FastAPI(title="Orders API", version=settings.commit_short)
+    configure_telemetry(app, settings, SERVICE_NAME)
     store = service.new_store()
 
     @app.exception_handler(service.UnknownProductError)
@@ -152,5 +151,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def order(order_id: str) -> OrderOut:
         return _order_out(service.get_order(store, order_id))
 
-    logger.info("App started", extra={"commit": settings.commit_short})
+    record_deployment(settings)
     return app

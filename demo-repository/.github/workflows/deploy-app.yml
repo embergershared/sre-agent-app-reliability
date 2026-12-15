@@ -123,13 +123,15 @@ jobs:
             echo "production-host=$production"
             echo "staging-host=$staging"
           } >> "$GITHUB_OUTPUT"
+      # --clean: without it, files of the previous package stay on the slot and mix with this one's.
       - name: Deploy to the staging slot
         env:
           RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
           APP_NAME: ${{ steps.app.outputs.name }}
         run: |
           az webapp deploy --resource-group "$RESOURCE_GROUP" --name "$APP_NAME" \
-            --slot "$STAGING_SLOT" --src-path dist/app.zip --type zip --only-show-errors --output none
+            --slot "$STAGING_SLOT" --src-path dist/app.zip --type zip --clean true \
+            --only-show-errors --output none
       # Waits for the slot to answer with this build (it restarts after the deploy); fails when
       # it doesn't within READY_TIMEOUT. The failing path of a defect is not part of this test.
       - name: Smoke test the staging slot

@@ -1,5 +1,5 @@
-// Orders API on Azure App Service (Linux): plan, web app with a staging slot, Log Analytics and
-// Application Insights. Deployed into an existing resource group by deploy-infra.yml.
+// Orders API on Azure App Service (Linux): plan, web app with a staging slot, Log Analytics,
+// Application Insights and an alert on HTTP 5xx. Deployed into an existing resource group by deploy-infra.yml.
 // The resource group, the pipeline identity and every role assignment are created outside this
 // template, by a bootstrap run once by an Owner.
 
@@ -24,6 +24,15 @@ param logRetentionDays int = 30
 
 @description('Name of the deployment slot the pipeline deploys to before the swap.')
 param stagingSlotName string = 'staging'
+
+@description('End of the alert rule\'s name. A new one starts a new rule, with no alert history.')
+@minLength(1)
+@maxLength(20)
+param alertRunSuffix string
+
+@description('The alert fires above this many HTTP 5xx responses in the last 5 minutes.')
+@minValue(0)
+param alertHttp5xxThreshold int = 5
 
 var suffix = uniqueString(resourceGroup().id)
 var appName = '${baseName}-${suffix}'
@@ -141,8 +150,40 @@ resource appDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-previe
   }
 }
 
+// Production only (the staging slot has its own metrics). Checked every minute over a sliding 5
+// minutes, so it fires within a minute of crossing the threshold; it resolves by itself after
+// 3 checks in a row below it.
+resource http5xxAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: '${baseName}-http-5xx-${alertRunSuffix}'
+  location: 'global'
+  properties: {
+    description: 'Orders API: production answers requests with HTTP 5xx.'
+    severity: 1
+    enabled: true
+    autoMitigate: true
+    scopes: [app.id]
+    evaluationFrequency: 'PT1M'
+    windowSize: 'PT5M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          criterionType: 'StaticThresholdCriterion'
+          name: 'http-5xx'
+          metricNamespace: 'Microsoft.Web/sites'
+          metricName: 'Http5xx'
+          operator: 'GreaterThan'
+          threshold: alertHttp5xxThreshold
+          timeAggregation: 'Total'
+        }
+      ]
+    }
+  }
+}
+
 // Names only: no keys, connection strings or ids in the outputs.
 output webAppName string = app.name
 output stagingSlotName string = staging.name
 output applicationInsightsName string = insights.name
 output logAnalyticsWorkspaceName string = logs.name
+output alertRuleName string = http5xxAlert.name

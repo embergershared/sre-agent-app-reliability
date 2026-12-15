@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## Unreleased
 
 ### Added
+- Alert on production's HTTP 5xx (Sev1, resolves by itself), requests, exceptions and a `Deployment` event in Application Insights stamped with the build's commit, and `Send-Traffic.ps1` for steady requests (#8).
 - Deploy pipeline (`docs/deploy.md`): Bicep for App Service (Linux, P0v3) with a `staging` slot, Log Analytics and Application Insights; `New-DemoRepo.ps1` creates the private demo repository; `Initialize-Demo.ps1` sets up OIDC, the `production` environment and its secrets; the demo repository's workflows deploy the infrastructure and ship the app through the slot swap, with the build's version in `/version` (#7).
 - Orders API (`src/orders_api`): a small FastAPI app with products, price quotes and orders, its tests, locked dependencies, the demo plan and the kit/demo repository decision (#6).
 - Repository created from [embergershared/repo-template](https://github.com/embergershared/repo-template).
@@ -15,3 +16,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI lints the demo repository's workflows (actionlint), checks `startup.sh` (shellcheck) and builds and lints the Bicep (#7).
 - CI installs Python packages from the approved feed only, with no PyPI fallback (#6).
 - Workflows are named after the project in the Actions list: `sre-agent-app-reliability: 1.CI (lint and test)` and `sre-agent-app-reliability: PR rules (branch, issue, commits)` (#3).
+
+### Fixed
+- App deploy: the staging slot is cleaned first, so files of the previous package no longer stop the app from starting (#15).

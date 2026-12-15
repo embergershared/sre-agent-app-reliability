@@ -3,3 +3,4 @@ fastapi
 uvicorn
 uvicorn-worker
 gunicorn
+azure-monitor-opentelemetry

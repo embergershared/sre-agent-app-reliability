@@ -6,8 +6,9 @@
 |---|---|---|---|
 | 1. `scripts/New-DemoRepo.ps1` | Presenter | PowerShell (workstation) | Private demo repository under `embergershared`: app, tests, infra, workflows only |
 | 2. `scripts/Initialize-Demo.ps1` | An Owner of the subscription | PowerShell (workstation) | Resource group, pipeline identity (OIDC), Contributor on the group; GitHub `production` environment, secrets, `DEPLOY_ENABLED` |
-| 3. `2.Deploy infrastructure` | Presenter | GitHub Actions (demo repository) | What-if, then App Service plan (P0v3), web app + `staging` slot, Log Analytics, Application Insights |
+| 3. `2.Deploy infrastructure` | Presenter | GitHub Actions (demo repository) | What-if, then App Service plan (P0v3), web app + `staging` slot, Log Analytics, Application Insights, alert on HTTP 5xx |
 | 4. `3.Deploy app` | Push to `main`, or by hand | GitHub Actions (demo repository) | Package → `staging` → smoke test → swap into production |
+| 5. `scripts/Send-Traffic.ps1` | Presenter | PowerShell (workstation) | Nothing: steady requests, so the alert has data |
 
 ## Findings
 
@@ -19,6 +20,20 @@
   `sh startup.sh` (gunicorn with uvicorn workers).
 - The pipeline identity is a user-assigned managed identity in the demo resource group: deleting
   the group removes it.
+- Telemetry: requests, unhandled exceptions (traceback, file and line) and logs go to Application
+  Insights with the commit's short hash as the application version. Each gunicorn worker sends one
+  `Deployment` event when it starts (commit, pull request number and title), in both slots.
+- The alert fires above 5 HTTP 5xx in 5 minutes on the production site, checked every minute, Sev1.
+  It resolves by itself after the errors leave the 5-minute window and 3 checks pass.
+- Measured once, on 2026-12-15, with 2 requests per second and about 1 in 5 answering 500:
+
+  | From | To | Time |
+  |---|---|---|
+  | App deploy started | First 5xx in production | about 2 min 30 s |
+  | First 5xx | Alert fired | 3 min 16 s |
+  | Last 5xx | Alert resolved | 9 min 15 s |
+
+  All 195 failed requests had their exception in Log Analytics, with the file and line.
 - The federated credential's subject is read from GitHub
   (`repos/<owner>/<name>/actions/oidc/customization/sub`), not built by hand: where immutable
   subjects are on (as in `embergershared`), the token's subject is
@@ -27,6 +42,13 @@
 
 ## Warnings
 
+- **The newest `Deployment` event is not the build in production.** After the swap, `staging` restarts with
+  the previous build and sends an event for it, 1 to 2 minutes after the new build's. To know what
+  served the failing requests, read the version on the requests themselves (query in step 5).
+- **The deploy cleans the slot first** (`--clean true`). Without it, files of the previous package stayed
+  on the slot and a package downgrade stopped the app at start with an `ImportError`. The smoke test
+  stops such a build before the swap. The `staging` slot sends no logs to Log Analytics: read its
+  container logs in the Azure portal (slot → Log stream).
 - **Steps 2 to 4 change Azure and bill** (P0v3 plan): ask the owner first. Teardown: delete the
   resource group (scripted in phase 7).
 - **App Service quota.** A subscription can have no P0v3 quota in a region: the what-if then fails
@@ -77,7 +99,8 @@ repository variable `AZURE_LOCATION`, and the infrastructure workflow puts the a
 ### 3. Deploy the infrastructure
 
 Browser, in the demo repository: **Actions → orders-api: 2.Deploy infrastructure → Run workflow**,
-first with **Deploy** unticked (what-if only), then ticked.
+first with **Deploy** unticked (what-if only), then ticked. It asks for the end of the alert rule's
+name (`r1`, `r2`, …): a new one replaces the rule with a fresh one, with no alert history.
 
 ### 4. Deploy the app
 
@@ -90,3 +113,22 @@ production.
 | `asp-orders-<hash>` | Linux, P0v3 |
 | `orders-<hash>` + slot `staging` | Python 3.13, HTTPS only, TLS 1.2, FTP and SCM basic auth off, system-assigned identity, health check `/health`, Always On |
 | `log-orders-<hash>`, `appi-orders-<hash>` | Workspace-based Application Insights; web app diagnostic settings to the workspace |
+| `orders-http-5xx-<suffix>` | Metric alert on the production site's HTTP 5xx, Sev1, resolves by itself |
+
+### 5. Send traffic and read the telemetry
+
+PowerShell (workstation), from the kit's root (the address is an identifier: don't paste it):
+
+```powershell
+$app = az webapp list --resource-group <resource-group> --query '[0].defaultHostName' --output tsv
+./scripts/Send-Traffic.ps1 -BaseUrl "https://$app" -DurationMinutes 15
+```
+
+It prints the responses by status every minute, and the time of the first and last 5xx at the end.
+Browser, in the Log Analytics workspace: **Logs**, then:
+
+```kusto
+AppEvents | where Name == "Deployment" | project TimeGenerated, AppVersion, Properties
+AppExceptions | project TimeGenerated, AppVersion, ExceptionType, OuterMessage, Details
+AppRequests | summarize First=min(TimeGenerated), Last=max(TimeGenerated), Requests=count(), Failed=countif(ResultCode startswith "5") by AppVersion
+```
