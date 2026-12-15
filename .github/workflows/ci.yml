@@ -86,6 +86,11 @@ jobs:
           echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
+          # The workflows New-DemoRepo.ps1 copies into the demo repository (not run here).
+          "$RUNNER_TEMP/actionlint" -color demo-repository/.github/workflows/*.yml
+
+      - name: shellcheck on the App Service startup script
+        run: shellcheck src/startup.sh
 
       # Fictitious values only. The masks are compared, never printed as is: the runner would
       # act on ::add-mask:: lines.
@@ -111,6 +116,21 @@ jobs:
             echo "::error::mask-values.sh: the masks above differ from the expected ones (< got, > expected)"
             exit 1
           fi
+
+  bicep:
+    name: Bicep build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and lint infra/main.bicep
+        run: |
+          az bicep install
+          az bicep build --file infra/main.bicep --stdout > /dev/null
+          az bicep lint --file infra/main.bicep
 
   package-age:
     name: Package age gate
@@ -236,7 +256,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [detect, workflows, package-age, dotnet, python]
+    needs: [detect, workflows, bicep, package-age, dotnet, python]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

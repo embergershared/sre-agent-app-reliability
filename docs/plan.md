@@ -62,8 +62,9 @@ Ignite 2026 update):
 From the review (what changed in version 2):
 
 6. **The agent must be told what was deployed, in Azure.** It sees a slot swap in the activity log and may
-   stop at "the swap caused it". The deploy workflow now writes the commit, PR number and title as app
-   settings; the app sends a `Deployment` event at startup and stamps all telemetry with the commit. The
+   stop at "the swap caused it". The deploy workflow now writes the commit, PR number and title into the
+   package (`build_info.json`, decided in phase 2 instead of app settings, so an infrastructure deploy
+   can't reset them and they swap with the code); the app sends a `Deployment` event at startup and stamps all telemetry with the commit. The
    subagent's instructions say to open the failing file at that commit.
 7. **The agent must not be able to read that the failure is staged.** A separate branch hides nothing:
    code access reads any branch. So there are two repositories. This one is the **kit**: plan, presenter
@@ -110,7 +111,7 @@ From the review (what changed in version 2):
 10. **Model output varies** from run to run; three rehearsals are compared before the visit.
 11. **No identifiers in the repository or its logs.** Subscription, tenant and client ids are GitHub
     environment secrets (variables are printed in logs). Workflows have minimal `permissions`, deploy only
-    from `main` or by hand, through a `demo` environment, never from a pull request.
+    from `main` or by hand, through a `production` environment (named so the demo repository says nothing of a demo), never from a pull request.
 12. **Package feed.** Python packages come from the approved feed only. They are resolved once, in CI, and
     the app is deployed as a prebuilt package (no build on App Service). To confirm: that feed is reachable
     from GitHub-hosted runners and from Copilot coding agent's sandbox. If it is not, the build stops
@@ -151,20 +152,23 @@ From the review (what changed in version 2):
 
 | Resource | Notes |
 |---|---|
-| App Service plan (Linux, P0v3), web app, `staging` slot | HTTPS only, basic auth off, system-assigned identity; version settings travel with the build (not slot-sticky) |
+| App Service plan (Linux, P0v3), web app, `staging` slot | HTTPS only, basic auth off, system-assigned identity; the build's version travels inside the package (`build_info.json`) |
 | Log Analytics workspace + Application Insights | Workspace-based; diagnostic settings on the web app |
 | Metric alert rule, HTTP 5xx, Sev1 | 1-minute evaluation; name ends with the run suffix (required parameter) |
 
 Not in Bicep: the resource group, the pipeline identity, its federated credential and all role
 assignments (bootstrap script, run by an Owner), and the agent.
 
-### GitHub Actions (`.github/workflows/`)
+### GitHub Actions (demo repository's `.github/workflows/`)
+
+Kept in the kit under `demo-repository/.github/workflows/`, where GitHub doesn't run them; `New-DemoRepo.ps1`
+copies them into the demo repository. Steps in [deploy.md](deploy.md).
 
 | Workflow | Trigger | Does |
 |---|---|---|
 | `ci.yml` | Pull request, push | Lint, tests, Bicep build |
 | `deploy-infra.yml` | Manual | `what-if`, then deploy the Bicep |
-| `deploy-app.yml` | Push to `main` (app paths), manual | Package, deploy to `staging`, set the version settings, smoke test, swap; the commit short hash in the job summary |
+| `deploy-app.yml` | Push to `main` (app paths), manual | Package with `build_info.json`, deploy to `staging`, smoke test, swap; the commit short hash in the job summary |
 
 ### Scripts (`scripts/`, PowerShell)
 
