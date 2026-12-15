@@ -72,3 +72,8 @@ def test_a_build_file_that_is_not_an_object_fails_loudly(tmp_path):
     path.write_text("[1, 2]", encoding="utf-8")
     with pytest.raises(ValueError, match="JSON object"):
         load_settings({}, path)
+
+
+def test_the_telemetry_connection_string_is_read(no_build_file):
+    settings = load_settings({"APPLICATIONINSIGHTS_CONNECTION_STRING": " test "}, no_build_file)
+    assert settings.telemetry_connection_string == "test"

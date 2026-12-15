@@ -9,7 +9,7 @@ a local build.
 import json
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 SHORT_HASH_LENGTH = 7
@@ -37,6 +37,8 @@ class Settings:
     log_level: str = DEFAULT_LOG_LEVEL
     port: int = DEFAULT_PORT
     workers: int = DEFAULT_WORKERS
+    # Application Insights; empty = no telemetry. Out of the repr, so it never lands in a log.
+    telemetry_connection_string: str = field(default="", repr=False)
 
     @property
     def commit_short(self) -> str:
@@ -72,12 +74,13 @@ def load_settings(
     env = os.environ if environ is None else environ
     build = read_build_info(BUILD_INFO_PATH if build_info_path is None else build_info_path)
     version = {
-        field: (env.get(variable, "").strip() or build.get(field, "").strip())
-        for variable, field in _BUILD_KEYS.items()
+        key: (env.get(variable, "").strip() or build.get(key, "").strip())
+        for variable, key in _BUILD_KEYS.items()
     }
     return Settings(
         **version,
         log_level=env.get("LOG_LEVEL", DEFAULT_LOG_LEVEL).strip().upper() or DEFAULT_LOG_LEVEL,
         port=_int(env, "PORT", DEFAULT_PORT),
         workers=_int(env, "WEB_CONCURRENCY", DEFAULT_WORKERS),
+        telemetry_connection_string=env.get("APPLICATIONINSIGHTS_CONNECTION_STRING", "").strip(),
     )
