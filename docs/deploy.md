@@ -27,15 +27,16 @@
   `Deployment` event when it starts (commit, pull request number and title), in both slots.
 - The alert fires above 5 HTTP 5xx in 5 minutes on the production site, checked every minute, Sev1.
   It resolves by itself after the errors leave the 5-minute window and 3 checks pass.
-- Measured once, on 2026-12-15, with 2 requests per second and about 1 in 5 answering 500:
+- Measured on 2026-12-15 with 2 requests per second, first with a hand-made failure (1 in 5 requests
+  answering 500), then with `Start-Fault.ps1` and `Reset-Demo.ps1` (3 in 10):
 
-  | From | To | Time |
-  |---|---|---|
-  | App deploy started | First 5xx in production | about 2 min 30 s |
-  | First 5xx | Alert fired | 3 min 16 s |
-  | Last 5xx | Alert resolved | 9 min 15 s |
+  | From | To | Hand-made | Scripts |
+  |---|---|---|---|
+  | App deploy started | First 5xx in production | about 2 min 30 s | 3 min 24 s |
+  | First 5xx | Alert fired | 3 min 16 s | 3 min 46 s |
+  | Last 5xx | Alert resolved | 9 min 15 s | 10 min 16 s |
 
-  All 195 failed requests had their exception in Log Analytics, with the file and line.
+  Every failed request (195, then 313) had its exception in Log Analytics, with the file and line.
 - The federated credential's subject is read from GitHub
   (`repos/<owner>/<name>/actions/oidc/customization/sub`), not built by hand: where immutable
   subjects are on (as in `embergershared`), the token's subject is
@@ -45,7 +46,7 @@
 - **The defect:** price quotes gain `next_discount_at`, the quantity from which the next volume discount
   applies. There is none above the last tier, so a quote for 50 units or more raises `ValueError` in
   `service.py`, `next_discount_at`, and answers 500. Orders still work. The change's own tests stop
-  at 10 units, so CI is green. 30% of `Send-Traffic.ps1`'s requests then fail (measured locally).
+  at 10 units, so CI is green. 30% of `Send-Traffic.ps1`'s requests then fail (locally and in production).
 
 ## Warnings
 
