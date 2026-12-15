@@ -69,6 +69,7 @@ deploy workflow; the `APP_*` variables override it.
 | `LOG_LEVEL` | `INFO` | Standard logging level |
 | `PORT` | `8000` | Port gunicorn binds |
 | `WEB_CONCURRENCY` | `2` | Gunicorn workers |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | empty (telemetry off) | Where requests, exceptions, logs and the `Deployment` event are sent; set by the Bicep on App Service |
 
 ### Change dependencies
 

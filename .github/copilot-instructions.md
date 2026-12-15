@@ -219,6 +219,9 @@ The plan is [docs/plan.md](../docs/plan.md); work is tracked in umbrella issue #
 - **Build version:** the deploy workflow writes `orders_api/build_info.json` (commit, PR number and title)
   into the package; `APP_COMMIT_SHA`, `APP_PR_NUMBER`, `APP_PR_TITLE` override it. `/version` shows it, the
   commit as its short hash.
+- **Telemetry:** `src/orders_api/telemetry.py`, once per gunicorn worker, off without
+  `APPLICATIONINSIGHTS_CONNECTION_STRING`. FastAPI is instrumented on the app object, not through the
+  distro (which misses an app that already imported `FastAPI`). Every trace is kept.
 - **Deploy** ([docs/deploy.md](../docs/deploy.md)): `infra/main.bicep` (App Service P0v3 + `staging` slot, Log
   Analytics, Application Insights); `scripts/New-DemoRepo.ps1` (the private copy), `scripts/Initialize-Demo.ps1`
   (resource group, OIDC identity, GitHub `production` environment and secrets). The demo repository's
