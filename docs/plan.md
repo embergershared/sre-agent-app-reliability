@@ -143,8 +143,9 @@ From the review (what changed in version 2):
   service module, so tracebacks point at a meaningful file and line.
 - Telemetry: `azure-monitor-opentelemetry`, initialized in each gunicorn worker; `service.version` =
   commit short hash; a `Deployment` event at startup with commit, PR number and title, read from
-  `build_info.json` in one config module. To check in phase 3: the event arrives (once per worker is expected) and
-  the exception lands in `exceptions` with its traceback.
+  `build_info.json` in one config module. Checked in phase 3: the event arrives once per worker start, in both
+  slots (so the newest one can name the previous build: [deploy.md](deploy.md)), and the exception
+  lands in `exceptions` with its traceback.
 - `tests/`: pytest, with the gap described in finding 8. Ruff for lint, as part of the scaffold.
 - Dependencies from the approved package feed only, each version at least 7 days old.
 
