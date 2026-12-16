@@ -177,7 +177,8 @@ copies them into the demo repository. Steps in [deploy.md](deploy.md).
 |---|---|
 | `Initialize-Demo.ps1` | Resource group, pipeline identity, federated credential, role assignments, GitHub environment secrets |
 | `New-DemoRepo.ps1` | Creates the private demo repository from the kit (app, infra, workflows only) |
-| `Start-Fault.ps1` | Applies the fault patch from the kit to the demo repository, opens the pull request as the presenter |
+| `Start-Fault.ps1` | Applies the fault patch from the kit (`fault/`) to the demo repository, opens the pull request as the presenter |
+| `check_fault.py` | Run by the kit's CI: the fault patch still applies, passes lint and tests, and breaks only price quotes for 50 units or more |
 | `Send-Traffic.ps1` | Steady requests to the app for a set duration |
 | `Reset-Demo.ps1` | Between rehearsals: reverts the defect and the fix's regression test through a pull request, closes the demo issue, prints the next run suffix |
 | `Remove-Demo.ps1` | Deletes the agent, its role assignments and the resource group |

@@ -232,6 +232,10 @@ jobs:
           python -m ruff check --output-format=github .
           python -m ruff format --check .
 
+      # The demo's fault patch still applies, passes the demo repository's CI and breaks only what it should.
+      - name: Fault patch check
+        run: python scripts/check_fault.py
+
       - name: Tests
         run: |
           if ! python -m pytest --version >/dev/null 2>&1; then

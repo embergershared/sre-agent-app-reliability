@@ -45,6 +45,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+Import-Module (Join-Path $PSScriptRoot 'DemoRepo.psm1') -Force
 
 $kit = Split-Path -Parent $PSScriptRoot
 $repository = "$Owner/$Name"
@@ -59,12 +60,6 @@ $overlay = Join-Path $kit 'demo-repository'
 
 # Files that would give the game away or are local only; they never go into the copy.
 $excluded = @('__pycache__', '.pytest_cache', '.ruff_cache', 'build_info.json')
-
-function Invoke-Native {
-    param([string]$Command, [string[]]$Arguments)
-    & $Command @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$Command $($Arguments -join ' ') failed (exit $LASTEXITCODE)" }
-}
 
 foreach ($tool in 'git', 'gh') {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool is not installed" }
@@ -91,7 +86,7 @@ Get-ChildItem -Path $Path -Recurse -Force |
     Remove-Item -Recurse -Force
 
 $leaks = Get-ChildItem -Path $Path -Recurse -File -Force |
-    Select-String -Pattern '\bdemo\b|demo-repository|sre-agent|\bfault\b|docs/plan|handover' -List
+    Select-String -Pattern (Get-LeakPattern) -List
 if ($leaks) {
     $leaks | ForEach-Object { Write-Warning "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }
     throw 'The copy mentions the kit or the fault: fix the files above in the kit first'

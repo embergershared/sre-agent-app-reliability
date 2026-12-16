@@ -1,0 +1,14 @@
+{
+  "change": {
+    "branch": "feature/next-discount",
+    "commit": "Price quotes: the quantity from which the next volume discount applies is returned.",
+    "title": "Show the next volume discount in price quotes",
+    "body": "Price quotes now return `next_discount_at`, the quantity from which the next volume discount applies, so the shop can tell customers how far they are from a better price."
+  },
+  "undo": {
+    "branch": "chore/price-quote-fields",
+    "commit": "Price quotes: the next volume discount is no longer returned.",
+    "title": "Remove the next volume discount from price quotes",
+    "body": "The shop doesn't show `next_discount_at` yet: price quotes go back to the fields it uses."
+  }
+}
